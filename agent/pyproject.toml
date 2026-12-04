@@ -1,0 +1,25 @@
+[project]
+name = "agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Damanjeet Singh", email = "damanjeetsingh434@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "dotenv>=0.9.9",
+    "fastapi>=0.165.1",
+    "langchain[mcp]>=1.5.2",
+    "langchain-openrouter>=0.3.0",
+    "langgraph>=1.2.25",
+    "uvicorn>=0.55.0",
+]
+
+[project.scripts]
+dev = "agent:dev"
+start = "agent:start"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
