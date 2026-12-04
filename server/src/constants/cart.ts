@@ -1,0 +1,4 @@
+export const CART_RESPONSE_CODE = {
+  SESSION_ENDED: "SESSION_ENDED",
+  CART_LOCKED: "CART_LOCKED",
+} as const;

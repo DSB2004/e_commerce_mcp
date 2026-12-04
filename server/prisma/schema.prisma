@@ -1,0 +1,166 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model Product {
+  id          String @id @default(dbgenerated("('product_' || gen_random_uuid()::text)"))
+  carts       CartProduct[]
+  orders      OrderProduct[]
+
+  name        String
+  description String?
+  keywords    String[] @default([])
+  
+  price       Int @default(0)
+  mrp         Int @default(0)
+  in_stock    Boolean @default(true)
+  is_live     Boolean @default(true)
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@index([keywords], type: Gin)
+}
+
+model Cart{
+  id String @id @default(dbgenerated("('cart_' || gen_random_uuid()::text)"))
+  session_id String @unique @default(dbgenerated("('session_' || gen_random_uuid()::text)")) 
+  checkout Checkout[]
+  products CartProduct[] 
+  status CartStatus @default(ACTIVE)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+
+model CartProduct{
+  id String @id @default(dbgenerated("('cart_product_' || gen_random_uuid()::text)"))
+  cart_id String 
+  cart Cart @relation(fields: [cart_id],references: [id])
+  product_id String
+  product Product @relation(fields: [product_id],references: [id])
+  quantity Int
+  
+  @@unique([cart_id,product_id])
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+}
+
+
+model Order{
+  id String @id @default(dbgenerated("('order_' || gen_random_uuid()::text)"))
+  checkout Checkout[]
+  products OrderProduct[]
+  payment Payment?
+  status OrderStatus @default(PLACED)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model OrderProduct{
+  id String @id @default(dbgenerated("('order_product_' || gen_random_uuid()::text)"))
+  order_id String 
+  order Order @relation(fields: [order_id],references: [id])
+  product_id String
+  product Product @relation(fields: [product_id],references: [id])
+  quantity Int
+  selling_price Int
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@unique([order_id,product_id])
+}
+
+model Payment {
+  id String @id @default(dbgenerated("('payment_' || gen_random_uuid()::text)"))
+
+  provider_order_id   String
+  provider_payment_id String @unique
+
+  amount      Int
+  currency    String @default("INR")
+  method String?
+  bank String?
+  wallet String?
+  fee Int?
+  tax Int?
+  error_code String?
+  error_description String?
+  error_source String?
+  error_step String?
+  error_reason String?
+
+  checkout_id String
+  checkout    Checkout @relation(fields: [checkout_id], references: [id])
+
+  order_id String? @unique
+  order Order? @relation(fields: [order_id], references: [id])
+
+  status PaymentStatus @default(PENDING)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+
+  @@index([checkout_id])
+  @@index([provider_order_id])
+}
+
+
+model Checkout{
+  id String @id @default(dbgenerated("('checkout_' || gen_random_uuid()::text)"))
+  provider_order_id String? @unique
+  cart_id String @unique
+  cart Cart @relation(fields: [cart_id],references: [id])
+  order_id String? @unique
+  order Order? @relation(fields: [order_id],references: [id])
+
+  discount Int @default(0)
+  sub_total Int @default(0)
+  total Int @default(0)
+
+  billing Json?
+  shipping Json?
+
+  payments Payment[]
+
+  status CheckoutStatus @default(PENDING_PAYMENT)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+
+}
+
+enum CartStatus{
+  ACTIVE
+  CHECKEDOUT
+  CONVERTED
+}
+
+enum OrderStatus{
+  PLACED
+}
+enum CheckoutStatus{
+  PENDING_PAYMENT
+  COMPLETE
+}
+
+enum PaymentStatus{
+  PENDING
+  AUTHORISED
+  SUCCESSFUL
+  FAILED
+}
