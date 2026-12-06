@@ -11,6 +11,7 @@ import {
 import { recordPayment } from "../../services/payment";
 import { PaymentStatus } from "../../generated/prisma/enums";
 import { placeOrder } from "../../services/order";
+import { sendPaymentAlert } from "../../services/notification";
 
 export const orderWorker = new Worker<PaymentWebhookJob>(
   ORDER_PAYMENT_QUEUE,
@@ -32,8 +33,10 @@ export const orderWorker = new Worker<PaymentWebhookJob>(
         providerOrderId,
         providerPaymentId,
       });
-      if (payment.status === PaymentStatus.SUCCESSFUL)
-        await placeOrder({ checkoutId: payment.checkout_id });
+      if (payment.status === PaymentStatus.SUCCESSFUL) {
+        const order = await placeOrder({ checkoutId: payment.checkout_id });
+        await sendPaymentAlert(payment, order.id);
+      }
       console.info(
         `[ORDER][${providerOrderId}][${event}][SUCCESS] ${formatTime()}`,
       );

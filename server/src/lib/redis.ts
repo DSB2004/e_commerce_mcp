@@ -1,10 +1,11 @@
 import Redis from "ioredis";
+import { config } from "../config";
 
 export const connection = {
-  host: process.env.REDIS_HOST ?? "app-redis",
-  port: Number(process.env.REDIS_PORT ?? "6379"),
-  username: process.env.REDIS_USERNAME ?? "default",
-  password: process.env.REDIS_PASSWORD || "12345678",
+  host: config.redisHost,
+  port: config.redisPort,
+  username: config.redisUsername,
+  password: config.redisPassword,
   connectTimeout: 3000,
   tls: {},
 };

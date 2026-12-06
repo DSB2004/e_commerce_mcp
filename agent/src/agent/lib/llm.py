@@ -5,16 +5,13 @@ from langchain.mcp import MCPAdapter
 from langgraph.prebuilt import ToolNode, tools_condition
 # LLM declaration
 from langchain_openrouter import ChatOpenRouter
-from langgraph.checkpoint.memory import InMemorySaver
-from dotenv import load_dotenv
-load_dotenv()
-
-import os
-mcp_url=os.getenv("MCP_URL")
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from ..config import LLM_MODEL, MCP_URL, OPENROUTER_API_KEY
 
 
 llm = ChatOpenRouter(
-    model=os.getenv("LLM_MODEL"),
+    model=LLM_MODEL,
+    api_key=OPENROUTER_API_KEY,
 )
 
 class State(TypedDict):
@@ -23,8 +20,8 @@ class State(TypedDict):
 
 
 
-async def build_graph(checkpointer:InMemorySaver):
-    async with MCPAdapter(mcp_url) as adapter:
+async def build_graph(checkpointer:BaseCheckpointSaver):
+    async with MCPAdapter(MCP_URL) as adapter:
         tools = await adapter.list_tools()
         tool_node=ToolNode(tools=tools)
         llm_with_tools = llm.bind_tools(tools)

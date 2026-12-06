@@ -5,7 +5,7 @@ import { searchCatalog } from "../services/catalog";
 mcp.tool(
   {
     name: "search-catalog",
-    description: "Returns list of product based on the query given by the user",
+    description: "Browse or search live products in the catalog. An optional query matches product names and descriptions by text or keywords by exact match; omit it to browse all live products. Results are paginated and include product details, total count, and page information. Live products may be out of stock.",
     input: searchCatalogSchema,
   },
   async (data) => {

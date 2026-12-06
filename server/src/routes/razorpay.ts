@@ -1,5 +1,6 @@
 import { Router, raw } from "express";
-import { handleRazorpayWebhook, WebhookValidationError } from "../webhook";
+import { handleRazorpayWebhook, WebhookValidationError } from "../services/razorpay";
+import { config } from "../config";
 
 export const razorpayRouter = Router();
 
@@ -36,12 +37,12 @@ razorpayRouter.get("/", async (req, res) => {
 import Razorpay from "razorpay";
 
 razorpayRouter.get("/test-payment/:orderId", async (req, res) => {
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const keyId = config.razorpayKeyId;
+  const keySecret = config.razorpayKeySecret;
 
   // Restrict this endpoint to development and test payments
   if (
-    process.env.NODE_ENV === "production" ||
+    config.nodeEnv === "production" ||
     !keyId?.startsWith("rzp_test_") ||
     !keySecret
   ) {

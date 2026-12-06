@@ -63,8 +63,8 @@ export async function createCheckout(data: CreateCheckoutType) {
         cart_id: cartId,
         sub_total: total,
         total,
-        billing: { address: billing ?? {}, items },
-        ...(shipping && { shipping }),
+        billing: { address: billing, items },
+        shipping,
       },
     });
   });

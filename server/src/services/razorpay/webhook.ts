@@ -1,8 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { paymentWebhookSchema, webhookEventSchema } from "../dto/webhook";
-import { PAYMENT_WEBHOOK_EVENT } from "../constants/webhook";
-import type { WebhookRequest } from "../types/webhook";
-import { orderPaymentQueue } from "../queues/order";
+import { paymentWebhookSchema, webhookEventSchema } from "../../dto/webhook";
+import { PAYMENT_WEBHOOK_EVENT } from "../../constants/webhook";
+import type { WebhookRequest } from "../../types/webhook";
+import { orderPaymentQueue } from "../../queues/order";
+import { config } from "../../config";
 
 export class WebhookValidationError extends Error {}
 
@@ -11,7 +12,7 @@ export async function handleRazorpayWebhook({
   signature,
   eventId,
 }: WebhookRequest) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const secret = config.razorpayWebhookSecret;
   if (!secret) throw new Error("Razorpay webhook secret is not configured");
   if (!/^[0-9a-f]{64}$/i.test(signature))
     throw new WebhookValidationError("Invalid webhook signature");
@@ -44,7 +45,12 @@ export async function handleRazorpayWebhook({
   try {
     await Promise.race([
       orderPaymentQueue.waitUntilReady(),
-      new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error("Payment queue is unavailable")), 3000); }),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error("Payment queue is unavailable")),
+          3000,
+        );
+      }),
     ]);
   } finally {
     clearTimeout(timeout);

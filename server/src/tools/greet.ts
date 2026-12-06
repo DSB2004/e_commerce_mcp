@@ -4,7 +4,7 @@ import z from "zod";
 mcp.tool(
   {
     name: "greet",
-    description: "Greet the user based on their local timezone",
+    description: "Return a morning, afternoon, or evening greeting based on the current time in the user's IANA timezone. Requires a valid timezone such as Asia/Kolkata.",
     input: z.object({
       timezone: z
         .string()

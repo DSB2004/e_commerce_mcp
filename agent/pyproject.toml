@@ -10,15 +10,20 @@ requires-python = ">=3.14"
 dependencies = [
     "dotenv>=0.9.9",
     "fastapi>=0.165.1",
+    "httpx>=0.29.0",
+    "joserfc>=1.8.0",
     "langchain[mcp]>=1.5.2",
     "langchain-openrouter>=0.3.0",
     "langgraph>=1.2.25",
     "uvicorn>=0.55.0",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "psycopg[binary]>=3.3.9",
 ]
 
 [project.scripts]
 dev = "agent:dev"
 start = "agent:start"
+setup-checkpointer = "agent.setup_checkpoint:main"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]

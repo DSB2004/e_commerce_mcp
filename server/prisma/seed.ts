@@ -1,7 +1,8 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client"; // Match your generator output path.
+import { config } from "../src/config";
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = config.databaseUrl;
 if (!databaseUrl) throw new Error("DATABASE_URL is missing");
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: databaseUrl }),

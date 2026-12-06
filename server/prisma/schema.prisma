@@ -12,6 +12,32 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id String @id @default(dbgenerated("('user_' || gen_random_uuid()::text)"))
+  email String @unique
+  created_at DateTime @default(now())
+  sessions Session[]
+}
+
+model Session {
+  id String @id @default(dbgenerated("('session_' || gen_random_uuid()::text)"))
+  user_id String
+  user User @relation(fields: [user_id], references: [id])
+  created_at DateTime @default(now())
+  messages SessionMessage[]
+  @@index([user_id, created_at])
+}
+
+model SessionMessage {
+  id String @id @default(dbgenerated("('message_' || gen_random_uuid()::text)"))
+  session_id String
+  session Session @relation(fields: [session_id], references: [id])
+  message String
+  response String
+  created_at DateTime @default(now())
+  @@index([session_id, created_at])
+}
+
 
 model Product {
   id          String @id @default(dbgenerated("('product_' || gen_random_uuid()::text)"))
@@ -101,6 +127,7 @@ model Payment {
   error_source String?
   error_step String?
   error_reason String?
+  notification_sent_at DateTime?
 
   checkout_id String
   checkout    Checkout @relation(fields: [checkout_id], references: [id])
