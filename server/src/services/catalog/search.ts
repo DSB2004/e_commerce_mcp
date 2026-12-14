@@ -1,11 +1,12 @@
 import { searchCatalogSchema } from "../../dto";
-import type { SearchCatalogType, SearchCatalogResponse } from "../../types";
+import type { SearchCatalogType } from "../../types";
 import { prisma } from "../../lib/prisma";
 import { RESPONSE_TYPE } from "../../constants/response";
+import type { ProductList } from "../../../../shared/catalog";
 
 export async function searchCatalog(
   data: SearchCatalogType = {},
-): Promise<SearchCatalogResponse> {
+): Promise<ProductList> {
   const {
     query = "",
     page = 1,
@@ -36,9 +37,12 @@ export async function searchCatalog(
   ]);
   return {
     type: RESPONSE_TYPE.PRODUCT_LIST,
-    products: products.map((ele) => {
-      return { ...ele, type: RESPONSE_TYPE.PRODUCT };
-    }),
+    products: products.map((product) => ({
+      ...product,
+      type: RESPONSE_TYPE.PRODUCT,
+      created_at: product.created_at.toISOString(),
+      updated_at: product.updated_at.toISOString(),
+    })),
     total,
     page,
     pageSize,

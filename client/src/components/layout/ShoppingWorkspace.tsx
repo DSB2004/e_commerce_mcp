@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Menu, ShoppingCart } from "lucide-react";
+import { LoaderCircle, Menu, ShoppingCart } from "lucide-react";
 import { ConversationSidebar } from "@/components/layout/ConversationSidebar";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,9 +60,10 @@ export function ShoppingWorkspace({ children }: { children: ReactNode }) {
       onLogout={() => void logout()}
     />
   );
+  const connecting = connection === "connecting";
   const status = loading
     ? "Loading…"
-    : connection === "connecting"
+    : connecting
       ? "Connecting…"
       : connection === "ready"
         ? "Connected"
@@ -101,7 +102,10 @@ export function ShoppingWorkspace({ children }: { children: ReactNode }) {
             </Sheet>
             <div>
               <p className="text-sm font-medium">Shopping assistant</p>
-              <p className="text-xs text-muted-foreground" role="status">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+                {connecting && (
+                  <LoaderCircle aria-hidden="true" className="size-3 shrink-0 motion-safe:animate-spin" />
+                )}
                 {status}
               </p>
             </div>

@@ -14,7 +14,7 @@ const addressSchema = z.object({
 });
 
 export const createCheckoutSchema = z.object({
-  cartId: prefixedCuid("cart"),
+  session_id: prefixedCuid("session"),
   billing: addressSchema,
   shipping: addressSchema.extend({
     notes: z.string().trim().optional(),

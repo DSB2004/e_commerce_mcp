@@ -15,6 +15,7 @@ mcp.tool(
       - Only carts with ACTIVE status can be modified.
       - A checked-out cart returns CART_LOCKED and can still be viewed while checkout is in progress.
       - Other inactive carts return SESSION_ENDED; start a new session to create a new cart.
+      - Wait for the result, then confirm the product and quantity or explain the outcome in plain language. Keep the cart ID and raw status internal.
     `,
     input: updateCartSchema,
   },

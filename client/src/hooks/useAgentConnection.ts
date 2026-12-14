@@ -4,7 +4,7 @@ import { useCallback, useRef } from "react";
 import { parseAgentEvent, type AgentEvent } from "@/utils/agent";
 import { validateSessionAction } from "@/actions/session";
 import { useConversationStore } from "@/store/conversation";
-import type { ActiveSession } from "@/types/conversation";
+import type { ActiveSession, Message } from "@/types/conversation";
 
 export function useAgentConnection() {
   const store = useConversationStore();
@@ -87,26 +87,16 @@ export function useAgentConnection() {
                 },
               ],
             };
-          if (event.type === "token") {
+          if (event.type === "token" || event.type === "product" || event.type === "product_list") {
             const last = state.messages.at(-1);
-            if (last?.role === "assistant" && state.busy)
-              return {
-                ...state,
-                messages: [
-                  ...state.messages.slice(0, -1),
-                  { ...last, content: last.content + event.content },
-                ],
-              };
+            const current = last?.role === "assistant" && state.busy ? last : null;
+            const reply: Message = current ?? { id: crypto.randomUUID(), role: "assistant", content: "" };
+            const updated = event.type === "token"
+              ? { ...reply, content: reply.content + event.content }
+              : { ...reply, products: [...(reply.products ?? []), event] };
             return {
               ...state,
-              messages: [
-                ...state.messages,
-                {
-                  id: crypto.randomUUID(),
-                  role: "assistant",
-                  content: event.content,
-                },
-              ],
+              messages: [...(current ? state.messages.slice(0, -1) : state.messages), updated],
             };
           }
           if (event.type === "stop") {

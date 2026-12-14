@@ -7,4 +7,6 @@ class WSResponseType(StrEnum):
     STOP = "stop"
     ALERT = "alert"
     TOKEN = "token"
+    PRODUCT = "product"
+    PRODUCT_LIST = "product_list"
     ERROR = "error"

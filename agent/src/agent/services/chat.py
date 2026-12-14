@@ -2,7 +2,7 @@ import logging
 
 from fastapi import WebSocket
 from joserfc.errors import ExpiredTokenError, JoseError
-from langchain_core.messages import AIMessageChunk
+from langchain_core.messages import AIMessageChunk, ToolMessage
 
 from ..constant import WSResponseType
 from ..dto import QueryRequest
@@ -40,16 +40,41 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
         graph = websocket.app.state.graph
         config = {"configurable": {"thread_id": session}}
         response = []
+        last_reply_step = None
+        sent_products = False
         try:
-            async for chunk, _ in graph.astream(
+            async for chunk, metadata in graph.astream(
                 {"messages": [("user", body.query)]},
                 config=config,
                 stream_mode="messages",
             ):
-                if isinstance(chunk, AIMessageChunk) and chunk.text:
-                    response.append(chunk.text)
-                    await broadcast(session, sockets, {"type": WSResponseType.TOKEN, "content": chunk.text})
-            await save_session_message(session, body.query, "".join(response))
+                if (
+                    metadata.get("langgraph_node") == "llm"
+                    and isinstance(chunk, AIMessageChunk)
+                    and chunk.text
+                ):
+                    step = metadata.get("langgraph_step")
+                    text = chunk.text
+                    if response and step != last_reply_step:
+                        text = "\n\n" + text
+                    last_reply_step = step
+                    response.append(text)
+                    await broadcast(session, sockets, {"type": WSResponseType.TOKEN, "content": text})
+                elif (
+                    metadata.get("langgraph_node") == "tools"
+                    and isinstance(chunk, ToolMessage)
+                    and chunk.status == "success"
+                    and isinstance(chunk.artifact, dict)
+                ):
+                    payload = chunk.artifact.get("structured_content")
+                    if isinstance(payload, dict) and payload.get("type") in (
+                        WSResponseType.PRODUCT,
+                        WSResponseType.PRODUCT_LIST,
+                    ):
+                        await broadcast(session, sockets, payload)
+                        sent_products = True
+            if response or not sent_products:
+                await save_session_message(session, body.query, "".join(response))
         except Exception:
             logger.exception("Failed to process or save session exchange")
             await broadcast(session, sockets, {"type": WSResponseType.ERROR, "message": "Query processing failed"})

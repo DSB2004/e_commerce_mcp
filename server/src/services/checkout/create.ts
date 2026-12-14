@@ -6,15 +6,15 @@ import { prisma } from "../../lib/prisma";
 import { createPayment } from "../payment";
 
 export async function createCheckout(data: CreateCheckoutType) {
-  const { cartId, billing, shipping } = createCheckoutSchema.parse(data);
+  const { session_id, billing, shipping } = createCheckoutSchema.parse(data);
   const checkout = await prisma.$transaction(async (tx) => {
     const claimed = await tx.cart.updateMany({
-      where: { id: cartId, status: CartStatus.ACTIVE },
+      where: { session_id, status: CartStatus.ACTIVE },
       data: { status: CartStatus.CHECKEDOUT },
     });
     if (!claimed.count) {
-      const existing = await tx.checkout.findUnique({
-        where: { cart_id: cartId },
+      const existing = await tx.checkout.findFirst({
+        where: { cart: { session_id } },
       });
       if (existing?.status === CheckoutStatus.PENDING_PAYMENT) return existing;
       if (existing) {
@@ -23,13 +23,13 @@ export async function createCheckout(data: CreateCheckoutType) {
           code: CART_RESPONSE_CODE.SESSION_ENDED,
           message:
             "This checkout is no longer available. Please start a new session to create a new cart.",
-          cartId,
+          cartId: existing.cart_id,
         };
       }
-      throw new Error("Cart is not active");
+      throw new Error("This shopping session has no active cart");
     }
     const cart = await tx.cart.findUniqueOrThrow({
-      where: { id: cartId },
+      where: { session_id },
       include: { products: { include: { product: true } } },
     });
     console.log(cart);
@@ -60,7 +60,7 @@ export async function createCheckout(data: CreateCheckoutType) {
     // shortcut: line items live in billing JSON until the schema supports checkout items.
     return tx.checkout.create({
       data: {
-        cart_id: cartId,
+        cart_id: cart.id,
         sub_total: total,
         total,
         billing: { address: billing, items },

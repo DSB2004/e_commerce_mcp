@@ -17,14 +17,17 @@ dependencies = [
     "langgraph>=1.2.25",
     "uvicorn>=0.55.0",
     "langgraph-checkpoint-postgres>=3.2.1",
-    "psycopg[binary]>=3.3.9",
+    "psycopg[binary,pool]>=3.3.9",
 ]
 
 [project.scripts]
 dev = "agent:dev"
 start = "agent:start"
-setup-checkpointer = "agent.setup_checkpoint:main"
+setup-checkpointer = "setup_checkpoint:main"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+data = { purelib = "scripts" }

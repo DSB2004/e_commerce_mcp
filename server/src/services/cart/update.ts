@@ -5,11 +5,11 @@ import { CartStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 
 export async function updateCart(data: UpdateCartType) {
-  const { cart_id, product_id, quantity } = updateCartSchema.parse(data);
+  const { cart_id, session_id, product_id, quantity } = updateCartSchema.parse(data);
   return prisma.$transaction(async (tx) => {
     const carts = await tx.$queryRaw<
       { status: CartStatus }[]
-    >`SELECT status FROM "Cart" WHERE id = ${cart_id} FOR UPDATE`;
+    >`SELECT status FROM "Cart" WHERE id = ${cart_id} AND session_id = ${session_id} FOR UPDATE`;
     if (!carts[0]) throw new Error("Cart does not exist");
     if (carts[0].status !== CartStatus.ACTIVE) {
       if (carts[0].status === CartStatus.CHECKEDOUT) {

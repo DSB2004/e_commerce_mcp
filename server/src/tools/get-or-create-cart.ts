@@ -5,7 +5,7 @@ import { getOrCreateCart } from "../services/cart";
 mcp.tool(
   {
     name: "get-or-create-cart",
-    description: "Find the active cart for a shopping session or create one if none exists. Returns the cart ID for viewing, updating, or checkout. If the session's cart is no longer active, returns SESSION_ENDED; start a new session to create another cart.",
+    description: "Find or create the active cart for the current shopping session. Keep the returned cart ID and status internal. Use the ID for subsequent cart tool calls, then describe the cart contents to the shopper. If the session has ended, ask the shopper to start a new chat.",
     input: getOrCreateCartSchema,
   },
   async (data) => {

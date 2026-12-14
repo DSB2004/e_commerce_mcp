@@ -2,13 +2,13 @@ from urllib.parse import quote
 
 import httpx
 
-from ..config import SERVER_INTERNAL_TOKEN, SERVER_URL
+from ..config import SERVER_INTERNAL_TOKEN, SERVER_REST_URL
 
 
 def session_endpoint(session_id: str) -> str:
-    if not SERVER_URL or not SERVER_INTERNAL_TOKEN:
+    if not SERVER_REST_URL or not SERVER_INTERNAL_TOKEN:
         raise RuntimeError("Server session service is not configured")
-    return f"{SERVER_URL.rstrip('/')}/webhook/v1/session/{quote(session_id, safe='')}"
+    return f"{SERVER_REST_URL.rstrip('/')}/webhook/v1/session/{quote(session_id, safe='')}"
 
 
 async def save_session_message(session_id: str, message: str, response_text: str) -> None:
