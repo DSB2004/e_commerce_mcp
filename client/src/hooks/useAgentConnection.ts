@@ -1,0 +1,206 @@
+"use client";
+
+import { useCallback, useRef } from "react";
+import { parseAgentEvent, type AgentEvent } from "@/utils/agent";
+import { validateSessionAction } from "@/actions/session";
+import { useConversationStore } from "@/store/conversation";
+import type { ActiveSession } from "@/types/conversation";
+
+export function useAgentConnection() {
+  const store = useConversationStore();
+  const socket = useRef<WebSocket | null>(null);
+  const generation = useRef(0);
+  const sending = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const disconnect = useCallback(() => {
+    generation.current++;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const current = socket.current;
+    socket.current = null;
+    if (current) {
+      current.onclose = null;
+      current.onmessage = null;
+      current.close();
+    }
+    sending.current = false;
+  }, []);
+
+  const end = useCallback(
+    (message: string, connection: "ended" | "disconnected" = "ended") => {
+      disconnect();
+      store.setState((state) => ({
+        ...state,
+        active: null,
+        connection,
+        busy: false,
+        error: message,
+      }));
+    },
+    [disconnect, store],
+  );
+
+  const openSocket = useCallback(
+    (active: ActiveSession, version: number) => {
+      function onEvent(event: AgentEvent) {
+        if (generation.current !== version) return;
+        if (
+          event.type === "alert" &&
+          event.code === "SESSION_ENDED" &&
+          (!event.session_id || event.session_id === active.id)
+        ) {
+          end("Payment confirmed. This conversation is complete.");
+          return;
+        }
+        if (event.type === "error") {
+          if (
+            event.code === "SESSION_TOKEN_EXPIRED" ||
+            event.code === "INVALID_SESSION_TOKEN"
+          ) {
+            end("Your conversation has expired. Start a new chat to continue.");
+            return;
+          }
+          sending.current = false;
+          store.setState((state) => ({
+            ...state,
+            busy: false,
+            error:
+              "The assistant could not complete that request. Please try again.",
+          }));
+          return;
+        }
+        store.setState((state) => {
+          if (event.type === "alert" && event.code === "SESSION_AUTHENTICATED")
+            return { ...state, connection: "ready" };
+          if (event.type === "start")
+            return { ...state, busy: true, error: "" };
+          if (event.type === "query")
+            return {
+              ...state,
+              messages: [
+                ...state.messages,
+                {
+                  id: crypto.randomUUID(),
+                  role: "user",
+                  content: event.content,
+                },
+              ],
+            };
+          if (event.type === "token") {
+            const last = state.messages.at(-1);
+            if (last?.role === "assistant" && state.busy)
+              return {
+                ...state,
+                messages: [
+                  ...state.messages.slice(0, -1),
+                  { ...last, content: last.content + event.content },
+                ],
+              };
+            return {
+              ...state,
+              messages: [
+                ...state.messages,
+                {
+                  id: crypto.randomUUID(),
+                  role: "assistant",
+                  content: event.content,
+                },
+              ],
+            };
+          }
+          if (event.type === "stop") {
+            sending.current = false;
+            return { ...state, busy: false };
+          }
+          return state;
+        });
+      }
+      try {
+        const base = process.env.NEXT_PUBLIC_AGENT_WS_URL;
+        if (!base) throw new Error("The shopping assistant is not configured.");
+        const url = new URL(base);
+        if (url.protocol !== "ws:" && url.protocol !== "wss:") throw new Error("The shopping assistant is not configured.");
+        url.pathname = `${url.pathname.replace(/\/$/, "")}/chat/ws`;
+        url.search = new URLSearchParams({ session: active.id }).toString();
+        const connection = new WebSocket(url);
+        socket.current = connection;
+        connection.onopen = () => connection.send(JSON.stringify({ session_token: active.token }));
+        connection.onmessage = (message) => {
+          try { const event = parseAgentEvent(JSON.parse(message.data as string)); if (event) onEvent(event); }
+          catch { /* Ignore malformed agent events. */ }
+        };
+        connection.onclose = () => {
+          if (generation.current === version)
+            end(
+              "The connection closed. Start a new chat to continue.",
+              "disconnected",
+            );
+        };
+        timer.current = setTimeout(
+          () => {
+            if (generation.current === version)
+              end(
+                "Your conversation has expired. Start a new chat to continue.",
+              );
+          },
+          Math.max(0, active.expiresAt - Date.now()),
+        );
+      } catch {
+        end(
+          "The shopping assistant is unavailable. Start a new chat when it is configured.",
+          "disconnected",
+        );
+      }
+    },
+    [end, store],
+  );
+
+  const send = useCallback(
+    async (query: string) => {
+      const active = store.state.active;
+      const current = socket.current;
+      if (
+        !query.trim() ||
+        !active ||
+        !current ||
+        current.readyState !== WebSocket.OPEN ||
+        store.state.connection !== "ready" ||
+        sending.current
+      )
+        return false;
+      sending.current = true;
+      const version = generation.current;
+      store.setState((state) => ({ ...state, busy: true, error: "" }));
+      try {
+        if (Date.now() >= active.expiresAt) {
+          end("Your conversation has expired. Start a new chat to continue.");
+          return false;
+        }
+        const result = await validateSessionAction(active.id, active.token);
+        if (generation.current !== version || socket.current !== current) return false;
+        if (!result.ok) {
+          if ("code" in result && result.code === "AUTH_REQUIRED") {
+            end(result.message);
+            store.setState((state) => ({ ...state, auth: "signed-out", sessions: [], messages: [], selectedId: null }));
+          } else if (result.status === 401) end(result.message);
+          else { sending.current = false; store.setState((state) => ({ ...state, busy: false, error: result.message })); }
+          return false;
+        }
+        if (Date.now() >= active.expiresAt) { end("Your conversation has expired. Start a new chat to continue."); return false; }
+        if (current.readyState !== WebSocket.OPEN) { end("The connection closed. Start a new chat to continue.", "disconnected"); return false; }
+        current.send(JSON.stringify({ query: query.trim(), session_token: active.token }));
+        return true;
+      } catch {
+        if (generation.current === version) {
+          sending.current = false;
+          store.setState((state) => ({ ...state, busy: false, error: "Could not send your message." }));
+        }
+        return false;
+      }
+    },
+    [end, store],
+  );
+
+  return { generation, disconnect, openSocket, send };
+}

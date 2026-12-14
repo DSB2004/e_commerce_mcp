@@ -20,8 +20,9 @@ export const config = {
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET,
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
   agentUrl: process.env.AGENT_URL,
-  agentInternalToken: process.env.AGENT_INTERNAL_TOKEN || process.env.AGENT_API_SECRET,
-  serverInternalToken: process.env.SERVER_INTERNAL_TOKEN,
+  agentInternalToken:
+    process.env.AGENT_INTERNAL_TOKEN || process.env.AGENT_API_SECRET,
+  serverInternalToken: process.env.INTERNAL_TOKEN,
   jwtSecret: process.env.JWT_SECRET,
   jwtIssuer: process.env.JWT_ISSUER ?? "e-commerce-mcp",
   jwtAudience: process.env.JWT_AUDIENCE ?? "e-commerce-client",

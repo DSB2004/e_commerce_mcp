@@ -1,0 +1,14 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
+# Approval configuration
+approval_policy = "never"
+
+# Allow modifications throughout the project workspace
+sandbox_mode = "workspace-write"
+
+# Reasoning configuration
+model_reasoning_effort = "high"
+
+# Network access for dependency installation and integration
+[sandbox_workspace_write]
+network_access = true
