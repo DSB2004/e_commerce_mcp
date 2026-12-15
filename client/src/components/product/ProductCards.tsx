@@ -1,4 +1,5 @@
 import type { Product } from "../../../../shared/catalog";
+import { ProductCartActions } from "./ProductCartActions";
 
 const price = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -34,6 +35,7 @@ export function ProductCards({ products }: { products: Product[] }) {
               {product.in_stock ? "In stock" : "Out of stock"}
             </span>
           </div>
+          {product.in_stock && product.is_live && <ProductCartActions product={product} />}
         </li>
       ))}
     </ul>

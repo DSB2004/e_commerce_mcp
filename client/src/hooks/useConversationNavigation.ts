@@ -31,7 +31,7 @@ export function useConversationNavigation() {
     creating.current = true;
     disconnect();
     const version = generation.current;
-    store.setState((state) => ({ ...state, loading: true, selectedId: null, active: null, messages: [], connection: "idle", busy: false, error: "" }));
+    store.setState((state) => ({ ...state, loading: true, selectedId: null, active: null, messages: [], connection: "idle", checkoutStatus: "open", payment: null, busy: false, error: "" }));
     try {
       const result = await createSessionAction();
       if (generation.current !== version) return;
@@ -57,17 +57,26 @@ export function useConversationNavigation() {
     if (store.state.selectedId === id) return;
     disconnect();
     const version = generation.current;
-    store.setState((state) => ({ ...state, selectedId: id, active: null, messages: [], connection: "idle", busy: false, loading: true, error: "" }));
+    store.setState((state) => ({ ...state, selectedId: id, active: null, messages: [], connection: "idle", checkoutStatus: "open", payment: null, busy: false, loading: true, error: "" }));
     if (!id) { store.setState((state) => ({ ...state, loading: false })); return; }
     try {
       const result = await getSessionAction(id);
       if (generation.current !== version) return;
       if (!result.ok) { store.setState((state) => ({ ...state, loading: false, auth: "code" in result && result.code === "AUTH_REQUIRED" ? "signed-out" : state.auth, error: result.message })); return; }
-      store.setState((state) => ({ ...state, messages: result.data, loading: false }));
+      store.setState((state) => ({
+        ...state,
+        messages: result.data,
+        checkoutStatus: result.checkoutStatus,
+        payment: result.payment,
+        active: result.active,
+        connection: result.active ? "connecting" : "ended",
+        loading: false,
+      }));
+      if (result.active) openSocket(result.active, version);
     } catch {
       if (generation.current === version) store.setState((state) => ({ ...state, loading: false, error: "Could not load this conversation." }));
     }
-  }, [disconnect, store, generation]);
+  }, [disconnect, store, generation, openSocket]);
 
   useEffect(() => { if (auth === "signed-in") void select(sessionId); }, [auth, sessionId, select]);
   useEffect(() => disconnect, [disconnect]);

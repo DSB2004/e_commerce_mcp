@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import WebSocket
+import httpx
 from joserfc.errors import ExpiredTokenError, JoseError
 from langchain_core.messages import AIMessageChunk, ToolMessage
 
@@ -8,7 +9,7 @@ from ..constant import WSResponseType
 from ..dto import QueryRequest
 from ..lib import active_connections, broadcast, register_connection, remove_connection, session_lock
 from .session_token import verify_session_token
-from .session_messages import save_session_message
+from .session_messages import get_session_messages, save_session_message
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,15 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
             await websocket.send_json({"type": WSResponseType.ERROR, "code": "INVALID_SESSION_TOKEN", "message": "Invalid session token"})
             return
 
+        try:
+            saved_history = await get_session_messages(session)
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != 404:
+                raise
+            remove_connection(session, websocket)
+            await websocket.send_json({"type": WSResponseType.ALERT, "code": "SESSION_ENDED", "session_id": session})
+            return
+
         register_connection(session, websocket, expiry)
         if body.query is None:
             await websocket.send_json({"type": WSResponseType.ALERT, "code": "SESSION_AUTHENTICATED"})
@@ -43,8 +53,10 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
         last_reply_step = None
         sent_products = False
         try:
+            checkpoint = await graph.aget_state(config)
+            history = [] if checkpoint.values else saved_history
             async for chunk, metadata in graph.astream(
-                {"messages": [("user", body.query)]},
+                {"messages": [*history, ("user", body.query)]},
                 config=config,
                 stream_mode="messages",
             ):
@@ -67,7 +79,18 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
                     and isinstance(chunk.artifact, dict)
                 ):
                     payload = chunk.artifact.get("structured_content")
-                    if isinstance(payload, dict) and payload.get("type") in (
+                    if not isinstance(payload, dict):
+                        continue
+                    if chunk.name == "create-checkout":
+                        payment = payload.get("payment")
+                        if isinstance(payment, dict):
+                            await broadcast(session, sockets, {
+                                "type": WSResponseType.ALERT,
+                                "code": "PAYMENT_PENDING",
+                                "session_id": session,
+                                "payment": payment,
+                            })
+                    if payload.get("type") in (
                         WSResponseType.PRODUCT,
                         WSResponseType.PRODUCT_LIST,
                     ):

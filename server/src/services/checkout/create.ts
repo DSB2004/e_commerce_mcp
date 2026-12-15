@@ -1,9 +1,15 @@
 import type { CreateCheckoutType } from "../../types";
 import { createCheckoutSchema } from "../../dto";
-import { CART_RESPONSE_CODE } from "../../constants";
+import { CART_RESPONSE_CODE, PAYMENT_CURRENCY } from "../../constants";
+import { config } from "../../config";
 import { CartStatus, CheckoutStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { createPayment } from "../payment";
+
+export function razorpayCheckoutOptions(orderId: string, amount: number) {
+  const key = config.razorpayKeyId;
+  return key ? { key, order_id: orderId, amount, currency: PAYMENT_CURRENCY } : null;
+}
 
 export async function createCheckout(data: CreateCheckoutType) {
   const { session_id, billing, shipping } = createCheckoutSchema.parse(data);
@@ -23,7 +29,6 @@ export async function createCheckout(data: CreateCheckoutType) {
           code: CART_RESPONSE_CODE.SESSION_ENDED,
           message:
             "This checkout is no longer available. Please start a new session to create a new cart.",
-          cartId: existing.cart_id,
         };
       }
       throw new Error("This shopping session has no active cart");
@@ -69,6 +74,8 @@ export async function createCheckout(data: CreateCheckoutType) {
     });
   });
   if ("success" in checkout) return checkout;
-  const payment = await createPayment(checkout.id);
-  return { checkout, payment };
+  const { providerOrderId, amount } = await createPayment(checkout.id);
+  const payment = razorpayCheckoutOptions(providerOrderId, amount);
+  if (!payment) throw new Error("Payment is currently unavailable");
+  return { payment };
 }

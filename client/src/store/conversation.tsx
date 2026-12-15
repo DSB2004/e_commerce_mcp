@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Store, useSelector } from "@tanstack/react-store";
-import type { ActiveSession, Message, Session } from "@/types/conversation";
+import type { ActiveSession, ChatCheckoutStatus, CheckoutPayment, Message, Session } from "@/types/conversation";
 
 export type ConversationState = {
   auth: "loading" | "signed-out" | "signed-in" | "unavailable";
@@ -11,12 +11,14 @@ export type ConversationState = {
   active: ActiveSession | null;
   messages: Message[];
   connection: "idle" | "connecting" | "ready" | "disconnected" | "ended";
+  checkoutStatus: ChatCheckoutStatus;
+  payment: CheckoutPayment | null;
   busy: boolean;
   loading: boolean;
   error: string;
 };
 
-const initial: ConversationState = { auth: "loading", sessions: [], selectedId: null, active: null, messages: [], connection: "idle", busy: false, loading: false, error: "" };
+const initial: ConversationState = { auth: "loading", sessions: [], selectedId: null, active: null, messages: [], connection: "idle", checkoutStatus: "open", payment: null, busy: false, loading: false, error: "" };
 const Context = createContext<Store<ConversationState> | null>(null);
 
 export function ConversationProvider({ children }: { children: ReactNode }) {

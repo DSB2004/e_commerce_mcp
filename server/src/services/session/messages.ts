@@ -2,7 +2,7 @@ import { prisma } from "../../lib/prisma";
 
 export function getSessionMessages(sessionId: string) {
   return prisma.session.findUnique({
-    where: { id: sessionId },
+    where: { id: sessionId, is_finished: false },
     select: {
       id: true,
       messages: { orderBy: [{ created_at: "asc" }, { id: "asc" }] },

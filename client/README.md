@@ -15,6 +15,6 @@ Run `bun run test`, `bun run lint`, and `bun run build` for the available checks
 
 ## Conversation lifecycle
 
-Server actions handle authentication and session requests to the Express server. New chats create a server session and connect to the agent. Every message is verified with the session API immediately before it is sent. Session tokens stay in memory, expire with the server-issued token, and are discarded on reload, conversation switch, logout, or termination. Past conversations are read-only; start a new chat to continue shopping. Messages are not automatically replayed after a disconnect.
+Server actions handle authentication and session requests to the Express server. New chats create a server session and connect to the agent. Every message is verified with the session API immediately before it is sent. Opening an unfinished conversation obtains a fresh session token and reconnects to the agent. Finished conversations are read-only. Messages are not automatically replayed after a disconnect.
 
-The agent streams assistant text, session events, and structured catalog results. Product cards appear in the live conversation. Saved transcripts contain text only. Cart, checkout, and Razorpay order payloads are outside the current WebSocket contract. Session validation does not report whether a session completed while disconnected, so the client does not reconnect it automatically.
+The agent streams assistant text, session events, and structured catalog results. Product cards appear in the live conversation. Saved transcripts contain text only. The payment banner opens Razorpay using payment details from the agent or the saved session. The server confirms payment through the Razorpay webhook.

@@ -24,6 +24,8 @@ model Session {
   user_id String
   user User @relation(fields: [user_id], references: [id])
   created_at DateTime @default(now())
+  is_finished Boolean @default(false)
+  finished_at DateTime?
   messages SessionMessage[]
   @@index([user_id, created_at])
 }

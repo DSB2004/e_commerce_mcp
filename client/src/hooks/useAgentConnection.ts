@@ -2,7 +2,7 @@
 
 import { useCallback, useRef } from "react";
 import { parseAgentEvent, type AgentEvent } from "@/utils/agent";
-import { validateSessionAction } from "@/actions/session";
+import { getSessionAction, validateSessionAction } from "@/actions/session";
 import { useConversationStore } from "@/store/conversation";
 import type { ActiveSession, Message } from "@/types/conversation";
 
@@ -28,12 +28,14 @@ export function useAgentConnection() {
   }, []);
 
   const end = useCallback(
-    (message: string, connection: "ended" | "disconnected" = "ended") => {
+    (message: string, reason: "ended" | "disconnected" | "finished" = "ended") => {
       disconnect();
       store.setState((state) => ({
         ...state,
         active: null,
-        connection,
+        connection: reason === "finished" ? "ended" : reason,
+        checkoutStatus: reason === "finished" ? "finished" : state.checkoutStatus,
+        payment: reason === "finished" ? null : state.payment,
         busy: false,
         error: message,
       }));
@@ -42,15 +44,12 @@ export function useAgentConnection() {
   );
 
   const openSocket = useCallback(
-    (active: ActiveSession, version: number) => {
+    function connect(active: ActiveSession, version: number) {
       function onEvent(event: AgentEvent) {
         if (generation.current !== version) return;
-        if (
-          event.type === "alert" &&
-          event.code === "SESSION_ENDED" &&
-          (!event.session_id || event.session_id === active.id)
-        ) {
-          end("Payment confirmed. This conversation is complete.");
+        if (event.type === "alert" && event.session_id !== undefined && event.session_id !== active.id) return;
+        if (event.type === "alert" && event.code === "SESSION_ENDED") {
+          end("", "finished");
           return;
         }
         if (event.type === "error") {
@@ -73,6 +72,8 @@ export function useAgentConnection() {
         store.setState((state) => {
           if (event.type === "alert" && event.code === "SESSION_AUTHENTICATED")
             return { ...state, connection: "ready" };
+          if (event.type === "alert" && event.code === "PAYMENT_PENDING")
+            return { ...state, checkoutStatus: "pending", payment: event.payment ?? state.payment };
           if (event.type === "start")
             return { ...state, busy: true, error: "" };
           if (event.type === "query")
@@ -128,11 +129,15 @@ export function useAgentConnection() {
             );
         };
         timer.current = setTimeout(
-          () => {
-            if (generation.current === version)
-              end(
-                "Your conversation has expired. Start a new chat to continue.",
-              );
+          async () => {
+            if (generation.current !== version) return;
+            const result = await getSessionAction(active.id);
+            if (generation.current !== version) return;
+            if (!result.ok) { end(result.message, "disconnected"); return; }
+            if (!result.active) { end("", "finished"); return; }
+            disconnect();
+            store.setState((state) => ({ ...state, active: result.active, connection: "connecting", checkoutStatus: result.checkoutStatus, payment: result.payment }));
+            connect(result.active, generation.current);
           },
           Math.max(0, active.expiresAt - Date.now()),
         );
@@ -143,7 +148,7 @@ export function useAgentConnection() {
         );
       }
     },
-    [end, store],
+    [disconnect, end, store],
   );
 
   const send = useCallback(
@@ -172,7 +177,7 @@ export function useAgentConnection() {
         if (!result.ok) {
           if ("code" in result && result.code === "AUTH_REQUIRED") {
             end(result.message);
-            store.setState((state) => ({ ...state, auth: "signed-out", sessions: [], messages: [], selectedId: null }));
+            store.setState((state) => ({ ...state, auth: "signed-out", sessions: [], messages: [], selectedId: null, payment: null }));
           } else if (result.status === 401) end(result.message);
           else { sending.current = false; store.setState((state) => ({ ...state, busy: false, error: result.message })); }
           return false;

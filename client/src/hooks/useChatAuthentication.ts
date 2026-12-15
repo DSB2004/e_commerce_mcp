@@ -36,7 +36,7 @@ export function useChatAuthentication() {
       sessionStorage.removeItem("login_return_to");
       sessionStorage.removeItem("login_email");
       router.replace("/login");
-      store.setState(() => ({ auth: "signed-out", sessions: [], selectedId: null, active: null, messages: [], connection: "idle", busy: false, loading: false, error: "" }));
+      store.setState(() => ({ auth: "signed-out", sessions: [], selectedId: null, active: null, messages: [], connection: "idle", checkoutStatus: "open", payment: null, busy: false, loading: false, error: "" }));
     } catch {
       signingOut.current = false;
       store.setState((state) => ({ ...state, active: null, connection: "disconnected", busy: false, error: "Could not sign out. Please try again." }));

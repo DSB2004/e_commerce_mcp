@@ -19,3 +19,10 @@ async def save_session_message(session_id: str, message: str, response_text: str
             json={"message": message, "response": response_text},
         )
         response.raise_for_status()
+
+
+async def get_session_messages(session_id: str) -> list[tuple[str, str]]:
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.get(session_endpoint(session_id), headers={"X-Internal-Token": SERVER_INTERNAL_TOKEN})
+        response.raise_for_status()
+        return [(role, item[key]) for item in response.json()["messages"] for role, key in (("user", "message"), ("assistant", "response"))]

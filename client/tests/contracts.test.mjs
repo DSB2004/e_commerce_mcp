@@ -34,7 +34,7 @@ test("session validation checks the server every time and rejects renewal or exp
 test("session actions validate and shape backend responses", async () => {
   request = async () => ({ ok: true, data: [{ id: "session_a", created_at: "2026-12-10T00:00:00Z", user_id: "private" }] });
   assert.deepEqual((await listSessionsAction()).data, [{ id: "session_a", created_at: "2026-12-10T00:00:00Z" }]);
-  request = async () => ({ ok: true, data: { messages: [{ id: "message_a", message: "Hi", response: "Hello" }] } });
+  request = async () => ({ ok: true, data: { session_token: token(Math.floor(Date.now() / 1000) + 60), messages: [{ id: "message_a", message: "Hi", response: "Hello" }] } });
   assert.deepEqual((await getSessionAction("session_a")).data.map((item) => item.role), ["user", "assistant"]);
   request = async () => ({ ok: true, data: { messages: [{ id: "message_a", message: "Hi", response: 3 }] } });
   assert.equal((await getSessionAction("session_a")).ok, false);
