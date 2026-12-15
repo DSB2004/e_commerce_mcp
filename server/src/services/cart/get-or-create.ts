@@ -10,6 +10,14 @@ export const getOrCreateCart = async (data: CreateCartType) => {
       create: { session_id: data.session_id },
       update: {},
     });
+    if (cart.status === CartStatus.CHECKEDOUT) {
+      return {
+        success: false,
+        code: CART_RESPONSE_CODE.CART_LOCKED,
+        message: "This cart can be viewed but cannot be updated while checkout is in progress.",
+        cartId: cart.id,
+      };
+    }
     if (cart.status !== CartStatus.ACTIVE) {
       return {
         success: false,

@@ -17,4 +17,4 @@ Run `bun run test`, `bun run lint`, and `bun run build` for the available checks
 
 Server actions handle authentication and session requests to the Express server. New chats create a server session and connect to the agent. Every message is verified with the session API immediately before it is sent. Opening an unfinished conversation obtains a fresh session token and reconnects to the agent. Finished conversations are read-only. Messages are not automatically replayed after a disconnect.
 
-The agent streams assistant text, session events, and structured catalog results. Product cards appear in the live conversation. Saved transcripts contain text only. The payment banner opens Razorpay using payment details from the agent or the saved session. The server confirms payment through the Razorpay webhook.
+The agent streams assistant text and structured tool results. Both are saved with each reply so product cards reappear when a conversation is reopened. The payment banner loads Razorpay details from the authenticated session API. The server confirms payment through the Razorpay webhook.

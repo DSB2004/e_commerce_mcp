@@ -51,7 +51,7 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
         config = {"configurable": {"thread_id": session}}
         response = []
         last_reply_step = None
-        sent_products = False
+        structured_content = []
         try:
             checkpoint = await graph.aget_state(config)
             history = [] if checkpoint.values else saved_history
@@ -79,25 +79,14 @@ async def process_query(websocket: WebSocket, session: str, body: QueryRequest) 
                     and isinstance(chunk.artifact, dict)
                 ):
                     payload = chunk.artifact.get("structured_content")
-                    if not isinstance(payload, dict):
-                        continue
-                    if chunk.name == "create-checkout":
-                        payment = payload.get("payment")
-                        if isinstance(payment, dict):
-                            await broadcast(session, sockets, {
-                                "type": WSResponseType.ALERT,
-                                "code": "PAYMENT_PENDING",
-                                "session_id": session,
-                                "payment": payment,
-                            })
-                    if payload.get("type") in (
-                        WSResponseType.PRODUCT,
-                        WSResponseType.PRODUCT_LIST,
-                    ):
-                        await broadcast(session, sockets, payload)
-                        sent_products = True
-            if response or not sent_products:
-                await save_session_message(session, body.query, "".join(response))
+                    if isinstance(payload, dict):
+                        structured_content.append(payload)
+                        await broadcast(session, sockets, {
+                            "type": WSResponseType.STRUCTURED_CONTENT,
+                            "content": payload,
+                        })
+            if response or structured_content:
+                await save_session_message(session, body.query, "".join(response), structured_content)
         except Exception:
             logger.exception("Failed to process or save session exchange")
             await broadcast(session, sockets, {"type": WSResponseType.ERROR, "message": "Query processing failed"})

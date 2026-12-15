@@ -45,11 +45,29 @@ export function useAgentConnection() {
 
   const openSocket = useCallback(
     function connect(active: ActiveSession, version: number) {
+      async function loadPayment() {
+        store.setState((state) => ({ ...state, checkoutStatus: "pending" }));
+        const result = await getSessionAction(active.id).catch(() => null);
+        if (generation.current !== version) return;
+        if (result?.ok && result.checkoutStatus === "finished") {
+          end("", "finished");
+          return;
+        }
+        store.setState((state) => {
+          const payment = (result?.ok ? result.payment : null) ?? state.payment;
+          return { ...state, payment, error: payment ? state.error : "Could not load payment details. Refresh to try again." };
+        });
+      }
+
       function onEvent(event: AgentEvent) {
         if (generation.current !== version) return;
         if (event.type === "alert" && event.session_id !== undefined && event.session_id !== active.id) return;
         if (event.type === "alert" && event.code === "SESSION_ENDED") {
           end("", "finished");
+          return;
+        }
+        if (event.type === "checkout_ready") {
+          void loadPayment();
           return;
         }
         if (event.type === "error") {
@@ -72,8 +90,6 @@ export function useAgentConnection() {
         store.setState((state) => {
           if (event.type === "alert" && event.code === "SESSION_AUTHENTICATED")
             return { ...state, connection: "ready" };
-          if (event.type === "alert" && event.code === "PAYMENT_PENDING")
-            return { ...state, checkoutStatus: "pending", payment: event.payment ?? state.payment };
           if (event.type === "start")
             return { ...state, busy: true, error: "" };
           if (event.type === "query")

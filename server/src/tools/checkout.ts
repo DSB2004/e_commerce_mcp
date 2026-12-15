@@ -1,7 +1,7 @@
 import { ToolResult } from "@prefecthq/fastmcp-ts/server";
 import { mcp } from "../mcp";
 import { createCheckoutSchema } from "../dto";
-import { createCheckout } from "../services/checkout";
+import { CheckoutError, createCheckout } from "../services/checkout";
 
 mcp.tool(
   {
@@ -10,12 +10,17 @@ mcp.tool(
     input: createCheckoutSchema,
   },
   async (data) => {
-    const result = await createCheckout(data);
-    if ("success" in result) return result.message;
+    try {
+      const result = await createCheckout(data);
+      if (!result.success) return result.message;
 
-    return new ToolResult({
-      content: [{ type: "text", text: "Checkout is ready. Use the Pay button in chat to open Razorpay." }],
-      structuredContent: { payment: result.payment },
-    });
+      return new ToolResult({
+        content: [{ type: "text", text: "Checkout is ready. Use the Pay button in chat to open Razorpay." }],
+        structuredContent: { type: "checkout_ready" },
+      });
+    } catch (error) {
+      if (error instanceof CheckoutError) throw error;
+      throw new Error("Could not prepare payment. Please try again.");
+    }
   },
 );

@@ -33,9 +33,10 @@ model Session {
 model SessionMessage {
   id String @id @default(dbgenerated("('message_' || gen_random_uuid()::text)"))
   session_id String
-  session Session @relation(fields: [session_id], references: [id])
+  session Session @relation(fields: [session_id], references: [id], onDelete: Cascade)
   message String
   response String
+  structured_content Json?
   created_at DateTime @default(now())
   @@index([session_id, created_at])
 }
@@ -75,9 +76,9 @@ model Cart{
 model CartProduct{
   id String @id @default(dbgenerated("('cart_product_' || gen_random_uuid()::text)"))
   cart_id String 
-  cart Cart @relation(fields: [cart_id],references: [id])
+  cart Cart @relation(fields: [cart_id],references: [id], onDelete: Cascade)
   product_id String
-  product Product @relation(fields: [product_id],references: [id])
+  product Product @relation(fields: [product_id],references: [id], onDelete: Cascade)
   quantity Int
   
   @@unique([cart_id,product_id])
@@ -100,7 +101,7 @@ model Order{
 model OrderProduct{
   id String @id @default(dbgenerated("('order_product_' || gen_random_uuid()::text)"))
   order_id String 
-  order Order @relation(fields: [order_id],references: [id])
+  order Order @relation(fields: [order_id],references: [id], onDelete: Cascade)
   product_id String
   product Product @relation(fields: [product_id],references: [id])
   quantity Int

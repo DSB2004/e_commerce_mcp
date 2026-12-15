@@ -1,24 +1,36 @@
-import { getCartDetailsSchema } from "../dto";
+import { getOrCreateCartSchema } from "../dto";
 import { prisma } from "../lib/prisma";
 import { mcp } from "../mcp";
-import { getCartDetails } from "../services/cart";
+import { formatRupees } from "./format-price";
 
 mcp.tool(
   {
     name: "get-cart-details",
-    description: "Retrieve the current session's cart by its internal cart ID. Wait for the result before replying. Keep the cart ID and raw status internal. If the cart has no items, reply only: Your cart is empty. Otherwise, summarize the items in the cart in plain language.",
-    input: getCartDetailsSchema,
+    description: "View the products, quantities, and unit prices in the current session's cart. Wait for the result before replying. If the cart has no items, reply only: Your cart is empty. Use product IDs for cart tool calls and summarize the items to the shopper by name.",
+    input: getOrCreateCartSchema,
   },
-  async (data) => {
+  async ({ session_id }) => {
     try {
       const cart = await prisma.cart.findUnique({
-        where: { id: data.cart_id, session_id: data.session_id },
-        select: { id: true },
+        where: { session_id },
+        select: {
+          products: {
+            select: { product_id: true, quantity: true, product: { select: { name: true, price: true } } },
+          },
+        },
       });
-      if (!cart) throw new Error("Cart does not exist");
-      return await getCartDetails(data);
-    } catch (err: any) {
-      throw new Error(err.message);
+      if (!cart?.products.length) return "Your cart is empty.";
+      const items = cart.products.map(({ product_id, quantity, product }) => ({
+        product_id,
+        quantity,
+        name: product.name,
+        unit_price: formatRupees(product.price),
+        item_total: formatRupees(product.price * quantity),
+      }));
+      const total = cart.products.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
+      return JSON.stringify({ items, total: formatRupees(total) });
+    } catch {
+      throw new Error("Could not retrieve your cart. Please try again.");
     }
   },
 );

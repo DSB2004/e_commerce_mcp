@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import type { sessionMessageSchema } from "../../dto/session";
 import { prisma } from "../../lib/prisma";
 
 export function getSessionMessages(sessionId: string) {
@@ -5,14 +7,17 @@ export function getSessionMessages(sessionId: string) {
     where: { id: sessionId, is_finished: false },
     select: {
       id: true,
-      messages: { orderBy: [{ created_at: "asc" }, { id: "asc" }] },
+      messages: {
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { message: true, response: true },
+      },
     },
   });
 }
 
 export async function addSessionMessage(
   sessionId: string,
-  data: { message: string; response: string },
+  data: z.infer<typeof sessionMessageSchema>,
 ) {
   const session = await prisma.session.findUnique({
     where: { id: sessionId },

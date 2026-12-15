@@ -1,10 +1,12 @@
 import type { CreateCheckoutType } from "../../types";
 import { createCheckoutSchema } from "../../dto";
-import { CART_RESPONSE_CODE, PAYMENT_CURRENCY } from "../../constants";
+import { PAYMENT_CURRENCY } from "../../constants";
 import { config } from "../../config";
 import { CartStatus, CheckoutStatus } from "../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { createPayment } from "../payment";
+
+export class CheckoutError extends Error {}
 
 export function razorpayCheckoutOptions(orderId: string, amount: number) {
   const key = config.razorpayKeyId;
@@ -26,18 +28,16 @@ export async function createCheckout(data: CreateCheckoutType) {
       if (existing) {
         return {
           success: false as const,
-          code: CART_RESPONSE_CODE.SESSION_ENDED,
           message:
             "This checkout is no longer available. Please start a new session to create a new cart.",
         };
       }
-      throw new Error("This shopping session has no active cart");
+      throw new CheckoutError("There is no active cart for this shopping session.");
     }
     const cart = await tx.cart.findUniqueOrThrow({
       where: { session_id },
       include: { products: { include: { product: true } } },
     });
-    console.log(cart);
     if (
       !cart.products.length ||
       cart.products.some(
@@ -49,7 +49,7 @@ export async function createCheckout(data: CreateCheckoutType) {
           product.price < 0,
       )
     ) {
-      throw new Error("Cart is empty or contains unavailable products");
+      throw new CheckoutError("The cart is empty or contains unavailable products.");
     }
     const items = cart.products.map(({ product_id, quantity, product }) => ({
       product_id,
@@ -61,7 +61,7 @@ export async function createCheckout(data: CreateCheckoutType) {
       0,
     );
     if (!Number.isSafeInteger(total) || total < 100 || total > 2147483647)
-      throw new Error("Invalid checkout total");
+      throw new CheckoutError("The cart total is invalid.");
     // shortcut: line items live in billing JSON until the schema supports checkout items.
     return tx.checkout.create({
       data: {
@@ -74,8 +74,6 @@ export async function createCheckout(data: CreateCheckoutType) {
     });
   });
   if ("success" in checkout) return checkout;
-  const { providerOrderId, amount } = await createPayment(checkout.id);
-  const payment = razorpayCheckoutOptions(providerOrderId, amount);
-  if (!payment) throw new Error("Payment is currently unavailable");
-  return { payment };
+  await createPayment(checkout.id);
+  return { success: true as const };
 }

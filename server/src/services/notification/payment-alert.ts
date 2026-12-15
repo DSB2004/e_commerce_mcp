@@ -10,7 +10,8 @@ export async function sendPaymentAlert(
 
   const agentUrl = config.agentUrl;
   const secret = config.agentInternalToken;
-  if (!agentUrl || !secret) throw new Error("Agent notification is not configured");
+  if (!agentUrl) throw new Error("AGENT_URL is required to send payment notifications");
+  if (!secret) throw new Error("AGENT_INTERNAL_TOKEN is required to send payment notifications");
 
   const checkout = await prisma.checkout.findUniqueOrThrow({
     where: { id: payment.checkout_id },
@@ -26,6 +27,8 @@ export async function sendPaymentAlert(
     }),
     signal: AbortSignal.timeout(120000),
   });
+  // Reopening a disconnected chat reads its saved payment state.
+  if (response.status === 409) return;
   if (!response.ok) throw new Error(`Agent notification failed with status ${response.status}`);
 
   await prisma.payment.update({
